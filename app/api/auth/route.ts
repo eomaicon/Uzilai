@@ -5,7 +5,10 @@ import {hashPassword,verifyPassword,normalizedEmail,validPassword,newSessionToke
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const json=(data:unknown,status=200,cookie?:string)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(cookie?{'Set-Cookie':cookie}:{})}});
-async function issueSession(){const token=newSessionToken();await env.DB!.prepare('DELETE FROM admin_sessions WHERE expires <= ?').bind(Date.now()).run();await env.DB!.prepare('INSERT INTO admin_sessions (id, expires) VALUES (?, ?)').bind(tokenHash(token),Date.now()+86400000).run();return sessionCookie(token);}
+// Keep the administrator signed in on this device for one year. The browser stores
+// only an HttpOnly session token; the email and password are never persisted.
+const SESSION_TTL_SECONDS=365*24*60*60;
+async function issueSession(){const token=newSessionToken();await env.DB!.prepare('DELETE FROM admin_sessions WHERE expires <= ?').bind(Date.now()).run();await env.DB!.prepare('INSERT INTO admin_sessions (id, expires) VALUES (?, ?)').bind(tokenHash(token),Date.now()+SESSION_TTL_SECONDS*1000).run();return sessionCookie(token,SESSION_TTL_SECONDS);}
 export async function GET(request:Request){try{const admin=await getAdministrator(),auth=admin?await authenticatedAdministrator(request):null;return json({configured:!!admin,authenticated:!!auth,email:auth?.email||null,canSetup:!admin&&setupEnabled()});}catch{return json({error:'Não foi possível verificar o acesso. Tente novamente.'},503);}}
 export async function POST(request:Request){
  if(request.headers.get('origin')!==new URL(request.url).origin)return json({error:'Origem inválida.'},403);

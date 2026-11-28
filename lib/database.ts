@@ -8,6 +8,7 @@ const schema = [
   'CREATE TABLE IF NOT EXISTS administrator (id TEXT PRIMARY KEY, email TEXT NOT NULL, password_hash TEXT NOT NULL, store_id TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS admin_sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS login_limits (id TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS image_assets (id TEXT PRIMARY KEY, store_id TEXT NOT NULL, mime TEXT NOT NULL, data TEXT NOT NULL, created_at INTEGER NOT NULL)',
 ];
 export async function database(): Promise<Client> {
   if (!client) {

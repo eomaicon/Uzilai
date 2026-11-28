@@ -1,4 +1,4 @@
-import { catalog, productCategories } from './catalog.ts';
+import { allCatalog, productCategories } from './catalog.ts';
 export type Product = {id:string; name:string; sku:string; category:string; color:string; size:string; cost:number; price:number; wholesale:number; stock:number; min:number; supplier:string; image?:string; model?:string; active:boolean};
 export type Customer = {id:string; name:string; phone:string; city:string; kind:string};
 export type Item = {productId:string; name:string; variant:string; qty:number; price:number; cost:number};
@@ -23,9 +23,23 @@ const required = (v:any) => str(v)||fail('Preencha os campos obrigatórios.');
 const option = (v:any,values:string[]) => values.includes(v)?v:fail('Opção inválida.');
 export function applyCommand(original:Store,cmd:Command):Store {
  const s:Store=structuredClone(original); const d=cmd.data; const id=required(cmd.id); if(id.length>100) fail('Identificador inválido.');
- if(cmd.type==='product') {
+ if(cmd.type==='reset-test-data') { s.sales=[]; s.products=[]; s.movements=[];
+ } else if(cmd.type==='product-grade') {
+  const name=required(d.name),model=required(d.model),category=option(d.category,productCategories),prefix=required(d.sku).toUpperCase(),cost=num(d.cost),price=num(d.price,1),wholesale=num(d.wholesale,1),min=num(d.min,0,100000),supplier=str(d.supplier||'');
+  const sizes=['P','M','G','GG'];
+  const colors=Array.isArray(d.colors)?d.colors:([{color:d.color,image:d.image,skuSuffix:d.color}]);
+  if(!colors.length||colors.length>30) fail('Selecione pelo menos uma cor.');
+  const additions:Product[]=[]; const chosen=new Set<string>();
+  for(const item of colors){
+   const color=required(item.color),image=typeof item.image==='string'&&(item.image===''||allCatalog.some(c=>c.image===item.image)||/^\/api\/images\/[a-f0-9-]{36}$/.test(item.image))?item.image:fail('Foto inválida para '+color+'.');
+   if(chosen.has(color.toLocaleLowerCase('pt-BR'))) fail('A cor '+color+' foi selecionada mais de uma vez.'); chosen.add(color.toLocaleLowerCase('pt-BR'));
+   const slug=color.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'');
+   for(const size of sizes){const sku=prefix+'-'+slug+'-'+size;if(s.products.some(x=>x.sku.toLowerCase()===sku.toLowerCase())||additions.some(x=>x.sku.toLowerCase()===sku.toLowerCase())) fail('Já existe uma peça com o SKU '+sku+'.'); additions.push({id:id+'-'+slug.toLowerCase()+'-'+size.toLowerCase(),name,model,sku,category,color,size,cost,price,wholesale,stock:num(d.stockBySize?.[color]?.[size]??d.stockBySize?.[size]??0,0,100000),min,supplier,image,active:true});}
+  }
+  s.products.push(...additions);
+ } else if(cmd.type==='product') {
   const existing=s.products.find(p=>p.id===d.id);
-  const p:Product={id:existing?.id||id,name:required(d.name),model:str(d.model??existing?.model??d.name),sku:required(d.sku),category:option(d.category,productCategories),color:required(d.color),size:required(d.size),cost:num(d.cost),price:num(d.price,1),wholesale:num(d.wholesale,1),stock:existing?.stock??num(d.stock,0,100000),min:num(d.min,0,100000),supplier:str(d.supplier||''),image:d.image===undefined?(existing?.image||''):(d.image===''?'':catalog.find(c=>c.image===d.image)?.image||fail('Foto inválida.')),active:existing?.active??true};
+  const p:Product={id:existing?.id||id,name:required(d.name),model:str(d.model??existing?.model??d.name),sku:required(d.sku),category:option(d.category,productCategories),color:required(d.color),size:option(d.size,['P','M','G','GG']),cost:num(d.cost),price:num(d.price,1),wholesale:num(d.wholesale,1),stock:existing?.stock??num(d.stock,0,100000),min:num(d.min,0,100000),supplier:str(d.supplier||''),image:d.image===undefined?(existing?.image||''):(d.image===''?'':(allCatalog.some(c=>c.image===d.image)||/^\/api\/images\/[a-f0-9-]{36}$/.test(d.image))?d.image:fail('Foto inválida.')),active:existing?.active??true};
   if(s.products.some(x=>x.sku.toLowerCase()===p.sku.toLowerCase()&&x.id!==p.id)) fail('Já existe uma peça com esse código SKU.');
   if(existing) s.products[s.products.indexOf(existing)]=p; else {if(s.products.some(x=>x.id===id)) return original; s.products.push(p);}
  } else if(cmd.type==='archive') {const p=s.products.find(p=>p.id===d.id); if(!p) fail('Peça não encontrada.'); p!.active=!p!.active;
