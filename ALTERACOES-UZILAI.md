@@ -22,3 +22,4 @@ As fotos de blusas foram deixadas de fora. A foto dobrada cuja cor não estava c
 
 ## Observação
 Os preços e as quantidades reais não foram inventados. O cadastro da grade pede que sejam informados antes de salvar. Se ainda não souber a quantidade, pode informar zero e fazer a entrada depois pela função **Movimentar estoque**.
+- Sessão administrativa persistente por 365 dias (1 ano) em cada dispositivo, com cookie HttpOnly/Secure/SameSite; sair encerra a sessão daquele dispositivo. A senha não é salva no navegador.
